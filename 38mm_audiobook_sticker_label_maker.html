@@ -1,0 +1,1817 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>38mm Audiobook Sticker Label Maker</title>
+
+  <!-- Dynamic @page rule updated by JS when toggling A4 / US Letter -->
+  <style id="dynamic-page-style">
+    @page {
+      size: A4 portrait;
+      margin: 0;
+    }
+  </style>
+
+  <style>
+    /* =========================================================================
+       1. DESIGN TOKENS & RESET
+       ========================================================================= */
+    :root {
+      --bg-sidebar: #0f172a;
+      --bg-sidebar-card: #1e293b;
+      --bg-sidebar-input: #0b1120;
+      --border-sidebar: #334155;
+      --text-sidebar: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+      --accent-green: #10b981;
+      --accent-green-hover: #059669;
+      --danger: #ef4444;
+      --bg-workspace: #cbd5e1;
+
+      /* Dynamic label variables (updated via JS) */
+      --label-diameter: 38mm;
+      --label-bleed: 1.5mm;
+      --label-gap: 4mm;
+      --label-font-size: 11pt;
+      --curve-inset: 5.5mm;
+      --title-max-width: 74%;
+      --page-width: 210mm;
+      --page-height: 297mm;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg-workspace);
+      color: #0f172a;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* =========================================================================
+       2. APP SHELL LAYOUT (SIDEBAR + WORKSPACE)
+       ========================================================================= */
+    .app-shell {
+      display: flex;
+      min-height: 100vh;
+      width: 100%;
+    }
+
+    /* Left Sidebar */
+    .sidebar {
+      width: 370px;
+      flex-shrink: 0;
+      background: var(--bg-sidebar);
+      color: var(--text-sidebar);
+      display: flex;
+      flex-direction: column;
+      border-right: 1px solid var(--border-sidebar);
+      height: 100vh;
+      position: sticky;
+      top: 0;
+      overflow-y: auto;
+      z-index: 20;
+    }
+
+    .sidebar-header {
+      padding: 20px 20px 16px;
+      border-bottom: 1px solid var(--border-sidebar);
+      background: linear-gradient(180deg, #16223a 0%, #0f172a 100%);
+    }
+
+    .sidebar-header h1 {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .sidebar-header p {
+      margin: 6px 0 0;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      line-height: 1.4;
+    }
+
+    .sidebar-content {
+      padding: 16px 20px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* Control Cards inside Sidebar */
+    .control-card {
+      background: var(--bg-sidebar-card);
+      border: 1px solid var(--border-sidebar);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .card-title {
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--accent);
+      margin: 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .field-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.8rem;
+      font-weight: 500;
+      color: #e2e8f0;
+      margin-bottom: 5px;
+    }
+
+    .field-hint {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      line-height: 1.35;
+      margin-top: 4px;
+    }
+
+    textarea, input[type="number"], input[type="text"], select {
+      width: 100%;
+      background: var(--bg-sidebar-input);
+      border: 1px solid var(--border-sidebar);
+      border-radius: 8px;
+      color: #f8fafc;
+      font-family: inherit;
+      font-size: 0.85rem;
+      padding: 8px 10px;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+
+    textarea:focus, input:focus, select:focus {
+      border-color: var(--accent);
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 112px;
+      line-height: 1.45;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    /* Segmented / Pill Button Groups */
+    .btn-group {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .btn-pill {
+      flex: 1;
+      min-width: 60px;
+      padding: 7px 8px;
+      border-radius: 8px;
+      border: 1px solid var(--border-sidebar);
+      background: var(--bg-sidebar-input);
+      color: #cbd5e1;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      text-align: center;
+    }
+
+    .btn-pill:hover {
+      border-color: #64748b;
+      color: #ffffff;
+    }
+
+    .btn-pill.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #0f172a;
+    }
+
+    /* Primary & Secondary Action Buttons */
+    .btn-primary {
+      width: 100%;
+      padding: 11px 14px;
+      border-radius: 10px;
+      border: none;
+      background: var(--accent);
+      color: #0f172a;
+      font-weight: 700;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: background 0.15s ease, transform 0.1s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+    }
+
+    .btn-primary:active {
+      transform: scale(0.99);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .btn-print {
+      width: 100%;
+      padding: 13px 16px;
+      border-radius: 10px;
+      border: none;
+      background: var(--accent-green);
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 0.95rem;
+      cursor: pointer;
+      transition: background 0.15s ease, transform 0.1s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      box-shadow: 0 4px 12px rgba(16, 185, 129, 0.25);
+    }
+
+    .btn-print:hover {
+      background: var(--accent-green-hover);
+    }
+
+    .btn-ghost {
+      background: transparent;
+      border: 1px solid var(--border-sidebar);
+      color: var(--text-muted);
+      border-radius: 6px;
+      padding: 3px 8px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-ghost:hover {
+      color: #f8fafc;
+      border-color: #64748b;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    /* Checkbox Row */
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.8rem;
+      color: #e2e8f0;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .checkbox-row input {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    /* Progress Status Bar */
+    .progress-box {
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+      background: var(--bg-sidebar-input);
+      border: 1px solid var(--border-sidebar);
+      border-radius: 8px;
+      padding: 10px;
+    }
+
+    .progress-box.visible {
+      display: flex;
+    }
+
+    .progress-text {
+      font-size: 0.76rem;
+      color: #e2e8f0;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 6px;
+      background: #1e293b;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      transition: width 0.2s ease;
+    }
+
+    .print-tip {
+      background: rgba(16, 185, 129, 0.1);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      border-radius: 8px;
+      padding: 9px 11px;
+      font-size: 0.74rem;
+      color: #a7f3d0;
+      line-height: 1.4;
+    }
+
+    /* =========================================================================
+       3. RIGHT WORKSPACE & PRINTABLE SHEETS
+       ========================================================================= */
+    .workspace {
+      flex: 1;
+      padding: 28px 24px 60px;
+      overflow-x: auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 24px;
+    }
+
+    .workspace-toolbar {
+      width: 100%;
+      max-width: var(--page-width);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      background: rgba(255, 255, 255, 0.85);
+      backdrop-filter: blur(8px);
+      padding: 10px 16px;
+      border-radius: 12px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+      font-size: 0.82rem;
+      color: #334155;
+    }
+
+    .stats-pill {
+      font-weight: 600;
+      color: #0f172a;
+    }
+
+    /* Realistic Paper Sheet */
+    .sheet {
+      width: var(--page-width);
+      height: var(--page-height);
+      background: #ffffff;
+      padding: 10mm;
+      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.18), 0 2px 6px rgba(15, 23, 42, 0.08);
+      border-radius: 2px;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    /* 50mm Calibration Ruler */
+    .calibration-ruler {
+      height: 8mm;
+      margin-bottom: 2mm;
+      display: flex;
+      align-items: center;
+      gap: 4mm;
+      font-size: 7pt;
+      color: #475569;
+      user-select: none;
+    }
+
+    .ruler-bar {
+      width: 50mm;
+      height: 4.5mm;
+      border-left: 0.35mm solid #0f172a;
+      border-right: 0.35mm solid #0f172a;
+      border-bottom: 0.35mm solid #0f172a;
+      position: relative;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      background: repeating-linear-gradient(
+        to right,
+        transparent 0mm,
+        transparent 4.8mm,
+        #64748b 4.8mm,
+        #64748b 5mm
+      );
+    }
+
+    .ruler-bar::after {
+      content: "50 mm Calibration Check";
+      position: absolute;
+      top: -1.5mm;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #ffffff;
+      padding: 0 1.5mm;
+      font-size: 6pt;
+      font-weight: 600;
+      color: #0f172a;
+      white-space: nowrap;
+    }
+
+    /* Label Grid inside Sheet */
+    .label-grid {
+      display: grid;
+      grid-template-columns: repeat(var(--grid-cols, 3), auto);
+      justify-content: space-evenly;
+      align-content: space-evenly;
+      flex: 1;
+      width: 100%;
+    }
+
+    /* Loading Spinner inside Label */
+    .label-spinner {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(15, 23, 42, 0.55);
+      z-index: 5;
+    }
+
+    .label-spinner::after {
+      content: "";
+      width: 18px;
+      height: 18px;
+      border: 2.5px solid rgba(255, 255, 255, 0.3);
+      border-top-color: #38bdf8;
+      border-radius: 50%;
+      animation: spin 0.75s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* =========================================================================
+       4. INDIVIDUAL CIRCULAR LABEL STRUCTURE
+       ========================================================================= */
+    .label-cell {
+      width: calc(var(--label-diameter) + var(--label-bleed) * 2);
+      height: calc(var(--label-diameter) + var(--label-bleed) * 2);
+      position: relative;
+      flex-shrink: 0;
+      user-select: none;
+    }
+
+    /* Outer Art Circle (includes bleed) */
+    .art-clip {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      overflow: hidden;
+      background-color: #1e293b;
+      cursor: pointer;
+    }
+
+    /* Blurred backdrop for Contain fit mode */
+    .art-blur-bg {
+      position: absolute;
+      inset: -10%;
+      width: 120%;
+      height: 120%;
+      object-fit: cover;
+      filter: blur(8px) brightness(0.7);
+      transform: scale(1.1);
+      display: none;
+    }
+
+    .label-cell.fit-contain .art-blur-bg {
+      display: block;
+    }
+
+    .art-img {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      z-index: 1;
+    }
+
+    .label-cell.fit-contain .art-img {
+      object-fit: contain;
+      padding: calc(var(--label-bleed) + 1.5mm);
+    }
+
+    /* Typographic Fallback / Text-Only Badge */
+    .typo-badge {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: calc(var(--label-bleed) + 3mm);
+      color: #ffffff;
+      z-index: 2;
+    }
+
+    .typo-badge-icon {
+      font-size: 10pt;
+      opacity: 0.75;
+      margin-bottom: 1.5mm;
+    }
+
+    .typo-badge-title {
+      font-weight: 800;
+      font-size: calc(var(--label-font-size) + 0.8pt);
+      line-height: 1.15;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+      word-break: break-word;
+      overflow: hidden;
+      display: -webkit-box;
+      -webkit-line-clamp: 4;
+      -webkit-box-orient: vertical;
+    }
+
+    /* Safe Zone (Exact Cut Diameter) for Title Overlays */
+    .title-safe-zone {
+      position: absolute;
+      inset: var(--label-bleed);
+      border-radius: 50%;
+      overflow: hidden;
+      pointer-events: none;
+      z-index: 3;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+    }
+
+    /* Title Position Variants (Locked inside exact cut circle) */
+    .pos-bottom .title-safe-zone {
+      justify-content: flex-end;
+    }
+
+    .pos-center .title-safe-zone {
+      justify-content: center;
+    }
+
+    .pos-top .title-safe-zone {
+      justify-content: flex-start;
+    }
+
+    /* Centered curve-safe text wrapper inside the gradient scrim */
+    .title-bar {
+      width: 100%;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      color: #ffffff;
+      text-align: center;
+      font-size: var(--label-font-size);
+      font-weight: 700;
+      line-height: 1.08;
+      text-shadow: 0 1px 2.5px rgba(0, 0, 0, 0.95);
+    }
+
+    .title-text {
+      display: block;
+      max-width: var(--title-max-width);
+      overflow-wrap: break-word;
+      word-break: break-word;
+    }
+
+    /* Overlay Style: Bottom Pill / Curve-Safe Scrim (Default) */
+    .overlay-bottom-pill.pos-bottom .title-bar,
+    .overlay-top-bottom.pos-bottom .title-bar {
+      background: linear-gradient(to top, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0.72) 72%, rgba(0, 0, 0, 0) 100%);
+      padding: 4mm 0 var(--curve-inset);
+    }
+
+    .overlay-bottom-pill.pos-center .title-bar,
+    .overlay-top-bottom.pos-center .title-bar {
+      background: rgba(0, 0, 0, 0.72);
+      padding: 2mm 0;
+    }
+
+    .overlay-bottom-pill.pos-center .title-text,
+    .overlay-top-bottom.pos-center .title-text {
+      max-width: 88%;
+    }
+
+    .overlay-bottom-pill.pos-top .title-bar,
+    .overlay-top-bottom.pos-top .title-bar {
+      background: linear-gradient(to bottom, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0.72) 72%, rgba(0, 0, 0, 0) 100%);
+      padding: var(--curve-inset) 0 4mm;
+    }
+
+    /* Overlay Style: Top + Bottom */
+    .overlay-top-bottom .title-safe-zone {
+      justify-content: space-between;
+    }
+
+    .overlay-top-bottom .title-top-tag {
+      background: linear-gradient(to bottom, rgba(0, 0, 0, 0.78) 0%, rgba(0, 0, 0, 0) 100%);
+      color: #e2e8f0;
+      text-align: center;
+      padding: 2mm 4mm 2.5mm;
+      font-size: 5.5pt;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    /* Overlay Style: Art Only */
+    .overlay-art-only .title-safe-zone {
+      display: none;
+    }
+
+    /* Overlay Style: Text Only */
+    .overlay-text-only .art-img,
+    .overlay-text-only .art-blur-bg,
+    .overlay-text-only .title-safe-zone {
+      display: none !important;
+    }
+
+    /* Exact Cut Line Ring */
+    .cut-line {
+      position: absolute;
+      inset: var(--label-bleed);
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 4;
+    }
+
+    .cut-dashed .cut-line {
+      border: 0.35mm dashed rgba(71, 85, 105, 0.85);
+    }
+
+    .cut-solid .cut-line {
+      border: 0.25mm solid rgba(71, 85, 105, 0.85);
+    }
+
+    .cut-none .cut-line {
+      border: none;
+    }
+
+    /* =========================================================================
+       5. PER-LABEL HOVER EDITING OVERLAY (SCREEN ONLY)
+       ========================================================================= */
+    .hover-controls {
+      position: absolute;
+      inset: -4px;
+      border-radius: 12px;
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(2px);
+      z-index: 10;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.15s ease;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 6px;
+      color: #ffffff;
+    }
+
+    .label-cell:hover .hover-controls,
+    .label-cell:focus-within .hover-controls {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .hc-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .hc-center {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .hc-btn {
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      color: #ffffff;
+      border-radius: 6px;
+      width: 24px;
+      height: 24px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      transition: background 0.12s ease;
+    }
+
+    .hc-btn:hover {
+      background: var(--accent);
+      color: #0f172a;
+      border-color: var(--accent);
+    }
+
+    .hc-btn.danger:hover {
+      background: var(--danger);
+      color: #ffffff;
+      border-color: var(--danger);
+    }
+
+    .hc-badge {
+      font-size: 10px;
+      font-weight: 700;
+      background: rgba(0, 0, 0, 0.55);
+      padding: 2px 6px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .hc-btn-wide {
+      width: auto;
+      padding: 0 7px;
+      font-size: 10px;
+      font-weight: 600;
+    }
+
+    /* =========================================================================
+       6. CUSTOM MODAL (NO ALERT / PROMPT)
+       ========================================================================= */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.65);
+      backdrop-filter: blur(3px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-box {
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid #334155;
+      border-radius: 14px;
+      width: 100%;
+      max-width: 420px;
+      padding: 20px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .modal-box h3 {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 700;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 4px;
+    }
+
+    .btn-modal-cancel {
+      background: transparent;
+      border: 1px solid #475569;
+      color: #cbd5e1;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-modal-save {
+      background: var(--accent);
+      border: none;
+      color: #0f172a;
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* =========================================================================
+       7. RESPONSIVE MOBILE ADJUSTMENTS
+       ========================================================================= */
+    @media (max-width: 960px) {
+      .app-shell {
+        flex-direction: column;
+      }
+      .sidebar {
+        width: 100%;
+        height: auto;
+        position: static;
+      }
+      .workspace {
+        padding: 16px 10px 40px;
+        align-items: flex-start;
+      }
+    }
+
+    /* =========================================================================
+       8. EXACT MILLIMETER PRINT STYLES
+       ========================================================================= */
+    @media print {
+      * {
+        print-color-adjust: exact !important;
+        -webkit-print-color-adjust: exact !important;
+      }
+
+      html, body {
+        background: #ffffff !important;
+        height: auto !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+
+      .sidebar,
+      .workspace-toolbar,
+      .hover-controls,
+      .modal-backdrop {
+        display: none !important;
+      }
+
+      .app-shell,
+      .workspace {
+        display: block !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        overflow: visible !important;
+        background: #ffffff !important;
+      }
+
+      .sheet {
+        width: var(--page-width) !important;
+        height: var(--page-height) !important;
+        padding: 10mm !important;
+        margin: 0 !important;
+        box-shadow: none !important;
+        border-radius: 0 !important;
+        page-break-after: always;
+        break-after: page;
+        overflow: hidden !important;
+      }
+
+      .sheet:last-child {
+        page-break-after: auto;
+        break-after: auto;
+      }
+    }
+  </style>
+</head>
+<body>
+
+<div class="app-shell">
+  <!-- =======================================================================
+       LEFT SIDEBAR CONTROLS (HIDDEN IN PRINT)
+       ======================================================================= -->
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <h1>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10"></circle>
+          <circle cx="12" cy="12" r="3"></circle>
+        </svg>
+        38mm Audiobook Label Maker
+      </h1>
+      <p>Auto-fetch cover art &amp; print exact-millimeter circular stickers for NFC tags.</p>
+    </div>
+
+    <div class="sidebar-content">
+      <!-- 1. Book List Input -->
+      <div class="control-card">
+        <div class="card-title">
+          <span>1. Audiobook Titles</span>
+          <button type="button" class="btn-ghost" id="btnClearList">Clear List</button>
+        </div>
+        <div>
+          <textarea id="bookListInput" placeholder="One book per line:&#10;Search Query | Short Title&#10;Optional 3rd pipe: | Direct Image URL">Percy Jackson The Lightning Thief Rick Riordan | The Lightning Thief
+Percy Jackson The Sea of Monsters Rick Riordan | The Sea of Monsters
+Percy Jackson The Titan's Curse Rick Riordan | The Titan's Curse
+Percy Jackson The Battle of the Labyrinth Rick Riordan | Battle of the Labyrinth
+Percy Jackson The Last Olympian Rick Riordan | The Last Olympian
+Percy Jackson The Chalice of the Gods Rick Riordan | Chalice of the Gods
+Percy Jackson Wrath of the Triple Goddess Rick Riordan | Wrath of Triple Goddess
+The Horse and His Boy C.S. Lewis Narnia | The Horse and His Boy
+Prince Caspian C.S. Lewis Narnia | Prince Caspian
+The Voyage of the Dawn Treader C.S. Lewis Narnia | Voyage of Dawn Treader
+The Silver Chair C.S. Lewis Narnia | The Silver Chair
+The Last Battle C.S. Lewis Narnia | The Last Battle
+Planet Hulk Greg Pak Marvel | Planet Hulk
+Chronicles of NeverEnding &amp; Forever | Neverending Forever</textarea>
+          <div class="field-hint">Format: <code>Search Query | Short Title</code> (optional <code>| Image URL</code>).</div>
+        </div>
+        <button type="button" class="btn-primary" id="btnGenerate">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+          Fetch &amp; Build Labels
+        </button>
+
+        <div class="progress-box" id="progressBox">
+          <div class="progress-text">
+            <span id="progressLabel">Fetching covers...</span>
+            <span id="progressCount">0/0</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="progressFill"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. Physical Sizing & Paper -->
+      <div class="control-card">
+        <div class="card-title"><span>2. Sizing &amp; Paper</span></div>
+
+        <div>
+          <label class="field-label" for="selectLayout"><span>Labels Per Page</span></label>
+          <select id="selectLayout">
+            <option value="12" selected>12 per page (3×4, easy cut)</option>
+            <option value="20">20 per page (4×5)</option>
+            <option value="24">24 per page (4×6, compact)</option>
+          </select>
+        </div>
+
+        <div>
+          <div class="field-label"><span>Diameter Preset</span></div>
+          <div class="btn-group" id="diameterPresets">
+            <button type="button" class="btn-pill active" data-diameter="38">38 mm (Tag)</button>
+            <button type="button" class="btn-pill" data-diameter="40">40 mm (Avery)</button>
+          </div>
+        </div>
+
+        <div>
+          <label class="field-label" for="inputDiameter"><span>Custom Diameter (mm)</span></label>
+          <input type="number" id="inputDiameter" min="20" max="80" step="0.5" value="38" />
+        </div>
+
+        <div>
+          <div class="field-label"><span>Paper Size</span></div>
+          <div class="btn-group" id="paperToggle">
+            <button type="button" class="btn-pill active" data-paper="A4">A4 (210×297)</button>
+            <button type="button" class="btn-pill" data-paper="Letter">US Letter</button>
+          </div>
+        </div>
+
+        <div>
+          <div class="field-label"><span>Art Bleed (Outside Cut Line)</span></div>
+          <div class="btn-group" id="bleedToggle">
+            <button type="button" class="btn-pill" data-bleed="0">0 mm</button>
+            <button type="button" class="btn-pill active" data-bleed="1.5">+1.5 mm</button>
+            <button type="button" class="btn-pill" data-bleed="3">+3 mm</button>
+          </div>
+        </div>
+
+        <div>
+          <div class="field-label"><span>Cut Line Style</span></div>
+          <div class="btn-group" id="cutLineToggle">
+            <button type="button" class="btn-pill active" data-cut="dashed">Dashed</button>
+            <button type="button" class="btn-pill" data-cut="solid">Hairline</button>
+            <button type="button" class="btn-pill" data-cut="none">None</button>
+          </div>
+        </div>
+
+        <label class="checkbox-row">
+          <input type="checkbox" id="chkCalibration" checked />
+          <span>Print 50 mm calibration ruler on Page 1</span>
+        </label>
+      </div>
+
+      <!-- 3. Label Style & Typography -->
+      <div class="control-card">
+        <div class="card-title"><span>3. Artwork &amp; Title Style</span></div>
+
+        <div>
+          <label class="field-label" for="selectOverlayStyle"><span>Title Overlay Style</span></label>
+          <select id="selectOverlayStyle">
+            <option value="bottom-pill" selected>Bottom Pill (Readable Dark Bar)</option>
+            <option value="top-bottom">Top Tag + Bottom Title</option>
+            <option value="art-only">Art Only (No Text)</option>
+            <option value="text-only">Text Only (Color Badge)</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="field-label" for="selectTitlePos"><span>Title Position</span></label>
+          <select id="selectTitlePos">
+            <option value="bottom" selected>Bottom (Curve-Safe)</option>
+            <option value="center">Center Band (Best for 14–20pt)</option>
+            <option value="top">Top (Curve-Safe)</option>
+          </select>
+        </div>
+
+        <div>
+          <div class="field-label"><span>Global Image Fit</span></div>
+          <div class="btn-group" id="globalFitToggle">
+            <button type="button" class="btn-pill active" data-fit="cover">Cover (Fill)</button>
+            <button type="button" class="btn-pill" data-fit="contain">Contain + Blur</button>
+          </div>
+        </div>
+
+        <div>
+          <div class="field-label">
+            <span>Title Font Size</span>
+            <span id="fontSizeVal">11.0 pt</span>
+          </div>
+          <input type="range" id="rangeFontSize" min="8" max="20" step="0.5" value="11" />
+        </div>
+
+        <div>
+          <div class="field-label">
+            <span>Curve Safe Inset / Lift</span>
+            <span id="curveInsetVal">5.5 mm</span>
+          </div>
+          <input type="range" id="rangeCurveInset" min="2" max="10" step="0.5" value="5.5" />
+          <div class="field-hint">Lifts text away from the circular edge for larger fonts.</div>
+        </div>
+      </div>
+
+      <!-- 4. Print Action -->
+      <div class="control-card">
+        <button type="button" class="btn-print" id="btnPrint">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+          Print Labels (100% Scale)
+        </button>
+        <div class="print-tip">
+          <strong>Print Checklist:</strong> In your browser's print dialog, set <strong>Scale = 100%</strong> (not "Fit to page") and enable <strong>Background graphics</strong>.
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- =======================================================================
+       RIGHT WORKSPACE: LIVE PRINT PREVIEW SHEETS
+       ======================================================================= -->
+  <main class="workspace">
+    <div class="workspace-toolbar">
+      <div class="stats-pill" id="statsSummary">4 labels • 1 page (A4) • 38 mm diameter</div>
+      <div style="color:#64748b;">Hover any label to swap covers, upload custom art, edit title, or duplicate.</div>
+    </div>
+
+    <div id="sheetsContainer" style="display:flex; flex-direction:column; gap:24px; align-items:center;">
+      <!-- Sheets rendered dynamically here -->
+    </div>
+  </main>
+</div>
+
+<!-- =========================================================================
+     CUSTOM EDIT / IMAGE UPLOAD MODAL
+     ========================================================================= -->
+<div class="modal-backdrop" id="editModal">
+  <div class="modal-box">
+    <h3 id="modalTitle">Edit Label</h3>
+
+    <!-- Title Edit Section -->
+    <div id="modalTitleSection">
+      <label class="field-label" for="modalInputTitle"><span>Printed Display Title</span></label>
+      <input type="text" id="modalInputTitle" placeholder="Short title shown on sticker" />
+    </div>
+
+    <!-- Custom Image Section -->
+    <div id="modalImageSection" style="display:none; flex-direction:column; gap:10px;">
+      <div>
+        <label class="field-label" for="modalInputUrl"><span>Paste Direct Image URL</span></label>
+        <input type="text" id="modalInputUrl" placeholder="https://example.com/cover.jpg" />
+      </div>
+      <div style="text-align:center; font-size:0.75rem; color:#94a3b8;">— OR —</div>
+      <div>
+        <label class="field-label" for="modalInputFile"><span>Upload Local Image File</span></label>
+        <input type="file" id="modalInputFile" accept="image/*" style="padding:6px;" />
+      </div>
+    </div>
+
+    <div class="modal-actions">
+      <button type="button" class="btn-modal-cancel" id="btnModalCancel">Cancel</button>
+      <button type="button" class="btn-modal-save" id="btnModalSave">Save Changes</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  /**
+   * 38mm Audiobook Sticker Label Maker
+   * Self-contained application for fetching audiobook covers and laying out
+   * exact-millimeter circular labels for A4 / US Letter printing.
+   */
+
+  // =========================================================================
+  // 1. APPLICATION STATE
+  // =========================================================================
+  const state = {
+    perPage: 12,            // 12 (3x4), 20 (4x5), or 24 (4x6)
+    diameter: 38,           // mm
+    bleed: 1.5,             // mm
+    paper: 'A4',            // 'A4' | 'Letter'
+    cutLine: 'dashed',      // 'dashed' | 'solid' | 'none'
+    overlayStyle: 'bottom-pill', // 'bottom-pill' | 'top-bottom' | 'art-only' | 'text-only'
+    titlePos: 'bottom',     // 'bottom' | 'center' | 'top'
+    globalFit: 'cover',     // 'cover' | 'contain'
+    fontSize: 11,           // pt (8 - 20)
+    curveInset: 5.5,        // mm (2 - 10)
+    showCalibration: true,
+    isFetching: false,
+    labels: []              // Array of label objects
+  };
+
+  const LAYOUT_MAP = {
+    12: { cols: 3, rows: 4 },
+    20: { cols: 4, rows: 5 },
+    24: { cols: 4, rows: 6 }
+  };
+
+  // Modal tracking state
+  let activeModalLabelId = null;
+  let activeModalMode = 'title'; // 'title' | 'image'
+
+  // Tasteful fallback color palettes (hashed deterministically from title)
+  const BADGE_PALETTES = [
+    ['#1e3a8a', '#3b82f6'],
+    ['#064e3b', '#10b981'],
+    ['#581c87', '#a855f7'],
+    ['#7c2d12', '#f97316'],
+    ['#831843', '#ec4899'],
+    ['#134e4a', '#14b8a6'],
+    ['#312e81', '#6366f1'],
+    ['#713f12', '#eab308'],
+    ['#7f1d1d', '#ef4444'],
+    ['#1e293b', '#475569']
+  ];
+
+  // =========================================================================
+  // 2. DOM REFERENCES
+  // =========================================================================
+  const el = {
+    bookListInput: document.getElementById('bookListInput'),
+    btnClearList: document.getElementById('btnClearList'),
+    btnGenerate: document.getElementById('btnGenerate'),
+    btnPrint: document.getElementById('btnPrint'),
+    progressBox: document.getElementById('progressBox'),
+    progressLabel: document.getElementById('progressLabel'),
+    progressCount: document.getElementById('progressCount'),
+    progressFill: document.getElementById('progressFill'),
+    selectLayout: document.getElementById('selectLayout'),
+    diameterPresets: document.getElementById('diameterPresets'),
+    inputDiameter: document.getElementById('inputDiameter'),
+    paperToggle: document.getElementById('paperToggle'),
+    bleedToggle: document.getElementById('bleedToggle'),
+    cutLineToggle: document.getElementById('cutLineToggle'),
+    chkCalibration: document.getElementById('chkCalibration'),
+    selectOverlayStyle: document.getElementById('selectOverlayStyle'),
+    selectTitlePos: document.getElementById('selectTitlePos'),
+    globalFitToggle: document.getElementById('globalFitToggle'),
+    rangeFontSize: document.getElementById('rangeFontSize'),
+    fontSizeVal: document.getElementById('fontSizeVal'),
+    rangeCurveInset: document.getElementById('rangeCurveInset'),
+    curveInsetVal: document.getElementById('curveInsetVal'),
+    sheetsContainer: document.getElementById('sheetsContainer'),
+    statsSummary: document.getElementById('statsSummary'),
+    dynamicPageStyle: document.getElementById('dynamic-page-style'),
+    // Modal
+    editModal: document.getElementById('editModal'),
+    modalTitle: document.getElementById('modalTitle'),
+    modalTitleSection: document.getElementById('modalTitleSection'),
+    modalImageSection: document.getElementById('modalImageSection'),
+    modalInputTitle: document.getElementById('modalInputTitle'),
+    modalInputUrl: document.getElementById('modalInputUrl'),
+    modalInputFile: document.getElementById('modalInputFile'),
+    btnModalCancel: document.getElementById('btnModalCancel'),
+    btnModalSave: document.getElementById('btnModalSave')
+  };
+
+  // =========================================================================
+  // 3. UTILITY HELPERS
+  // =========================================================================
+  function generateId() {
+    return 'lbl_' + Math.random().toString(36).slice(2, 10);
+  }
+
+  function sleep(ms) {
+    return new Promise(resolve => setTimeout(resolve, ms));
+  }
+
+  function hashString(str) {
+    let hash = 0;
+    for (let i = 0; i < str.length; i++) {
+      hash = ((hash << 5) - hash) + str.charCodeAt(i);
+      hash |= 0;
+    }
+    return Math.abs(hash);
+  }
+
+  function getBadgeGradient(title) {
+    const pair = BADGE_PALETTES[hashString(title || 'Book') % BADGE_PALETTES.length];
+    return `linear-gradient(135deg, ${pair[0]} 0%, ${pair[1]} 100%)`;
+  }
+
+  function parseLines(text) {
+    return text
+      .split('\n')
+      .map(line => line.trim())
+      .filter(Boolean)
+      .map(line => {
+        if (line.includes('|')) {
+          const parts = line.split('|').map(p => p.trim());
+          const query = parts[0] || '';
+          const display = parts[1] || query;
+          const directUrl = parts[2] || '';
+          return { query, display, directUrl };
+        }
+        return { query: line, display: line, directUrl: '' };
+      });
+  }
+
+  // =========================================================================
+  // 4. AUTOMATIC COVER FETCHING (ITUNES + OPEN LIBRARY + GOOGLE BOOKS)
+  // =========================================================================
+  async function fetchCoversForQuery(query) {
+    const urls = [];
+    const seen = new Set();
+
+    const addUrl = (u) => {
+      if (!u || typeof u !== 'string') return;
+      const clean = u.replace(/^http:\/\//i, 'https://');
+      if (!seen.has(clean)) {
+        seen.add(clean);
+        urls.push(clean);
+      }
+    };
+
+    const fetchItunes = async () => {
+      const res = await fetch(
+        `https://itunes.apple.com/search?media=audiobook&term=${encodeURIComponent(query)}&limit=6&country=us`
+      );
+      if (!res.ok) return [];
+      const data = await res.json();
+      return (data.results || [])
+        .filter(item => item.artworkUrl100)
+        .map(item => item.artworkUrl100.replace('100x100bb', '600x600bb'));
+    };
+
+    const fetchOpenLibrary = async () => {
+      const res = await fetch(
+        `https://openlibrary.org/search.json?q=${encodeURIComponent(query)}&limit=5&fields=title,cover_i`
+      );
+      if (!res.ok) return [];
+      const data = await res.json();
+      return (data.docs || [])
+        .filter(doc => doc.cover_i)
+        .map(doc => `https://covers.openlibrary.org/b/id/${doc.cover_i}-L.jpg?default=false`);
+    };
+
+    const fetchGoogleBooks = async () => {
+      const res = await fetch(
+        `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(query)}&maxResults=5`
+      );
+      if (!res.ok) return [];
+      const data = await res.json();
+      return (data.items || [])
+        .map(item => item.volumeInfo && item.volumeInfo.imageLinks && (item.volumeInfo.imageLinks.thumbnail || item.volumeInfo.imageLinks.smallThumbnail))
+        .filter(Boolean);
+    };
+
+    const results = await Promise.allSettled([
+      fetchItunes(),
+      fetchOpenLibrary(),
+      fetchGoogleBooks()
+    ]);
+
+    results.forEach(r => {
+      if (r.status === 'fulfilled' && Array.isArray(r.value)) {
+        r.value.forEach(addUrl);
+      }
+    });
+
+    return urls;
+  }
+
+  async function generateLabelsFromInput() {
+    if (state.isFetching) return;
+    const entries = parseLines(el.bookListInput.value);
+    if (entries.length === 0) {
+      state.labels = [];
+      renderSheets();
+      return;
+    }
+
+    state.isFetching = true;
+    el.btnGenerate.disabled = true;
+    el.progressBox.classList.add('visible');
+
+    // Initialize labels immediately with loading state
+    state.labels = entries.map(entry => ({
+      id: generateId(),
+      query: entry.query,
+      title: entry.display,
+      directUrl: entry.directUrl,
+      covers: entry.directUrl ? [entry.directUrl] : [],
+      coverIndex: 0,
+      loading: !entry.directUrl,
+      fit: null
+    }));
+    renderSheets();
+
+    for (let i = 0; i < state.labels.length; i++) {
+      const lbl = state.labels[i];
+      el.progressLabel.textContent = `Fetching: ${lbl.title}`;
+      el.progressCount.textContent = `${i + 1}/${state.labels.length}`;
+      el.progressFill.style.width = `${Math.round(((i + 1) / state.labels.length) * 100)}%`;
+
+      if (!lbl.directUrl) {
+        const covers = await fetchCoversForQuery(lbl.query);
+        lbl.covers = covers;
+        lbl.coverIndex = 0;
+        lbl.loading = false;
+        renderSheets();
+
+        if (i < state.labels.length - 1) {
+          await sleep(180);
+        }
+      }
+    }
+
+    state.isFetching = false;
+    el.btnGenerate.disabled = false;
+    el.progressLabel.textContent = 'Done fetching covers!';
+    setTimeout(() => {
+      if (!state.isFetching) el.progressBox.classList.remove('visible');
+    }, 2200);
+  }
+
+  // =========================================================================
+  // 5. CSS VARIABLES & DYNAMIC @PAGE SYNC
+  // =========================================================================
+  function syncCssVariables() {
+    const root = document.documentElement;
+    const isA4 = state.paper === 'A4';
+    const pageW = isA4 ? 210 : 215.9;
+    const pageH = isA4 ? 297 : 279.4;
+    const layout = LAYOUT_MAP[state.perPage] || LAYOUT_MAP[12];
+
+    root.style.setProperty('--label-diameter', `${state.diameter}mm`);
+    root.style.setProperty('--label-bleed', `${state.bleed}mm`);
+    root.style.setProperty('--label-font-size', `${state.fontSize}pt`);
+    root.style.setProperty('--curve-inset', `${state.curveInset}mm`);
+
+    // Narrow text wrapping width slightly as font size increases so corners stay inside the arc
+    const safeWidthPct = Math.max(62, Math.min(78, 78 - (state.fontSize - 8) * 1.1));
+    root.style.setProperty('--title-max-width', `${safeWidthPct.toFixed(1)}%`);
+
+    root.style.setProperty('--page-width', `${pageW}mm`);
+    root.style.setProperty('--page-height', `${pageH}mm`);
+    root.style.setProperty('--grid-cols', layout.cols);
+
+    el.dynamicPageStyle.textContent = `@page { size: ${isA4 ? 'A4' : 'letter'} portrait; margin: 0; }`;
+  }
+
+  // =========================================================================
+  // 6. PAGINATION & RENDERING ENGINE
+  // =========================================================================
+  function paginateLabels() {
+    const cap = state.perPage || 12;
+    const pages = [];
+    if (state.labels.length === 0) {
+      pages.push([]);
+      return pages;
+    }
+
+    for (let i = 0; i < state.labels.length; i += cap) {
+      pages.push(state.labels.slice(i, i + cap));
+    }
+    return pages;
+  }
+
+  function createLabelElement(lbl) {
+    const effectiveFit = lbl.fit || state.globalFit;
+    const hasCover = lbl.covers.length > 0 && state.overlayStyle !== 'text-only';
+    const currentUrl = hasCover ? lbl.covers[lbl.coverIndex] : null;
+
+    const cell = document.createElement('div');
+    cell.className = `label-cell overlay-${state.overlayStyle} pos-${state.titlePos} cut-${state.cutLine} fit-${effectiveFit}`;
+    cell.dataset.id = lbl.id;
+
+    // 1. Outer Art Clip (includes bleed)
+    const artClip = document.createElement('div');
+    artClip.className = 'art-clip';
+    artClip.style.background = getBadgeGradient(lbl.title);
+
+    if (currentUrl) {
+      const blurImg = document.createElement('img');
+      blurImg.className = 'art-blur-bg';
+      blurImg.src = currentUrl;
+      blurImg.alt = '';
+      artClip.appendChild(blurImg);
+
+      const mainImg = document.createElement('img');
+      mainImg.className = 'art-img';
+      mainImg.src = currentUrl;
+      mainImg.alt = lbl.title;
+      // If a cover URL fails to load (e.g. Open Library 404), remove it and cycle
+      mainImg.onerror = () => {
+        lbl.covers.splice(lbl.coverIndex, 1);
+        if (lbl.coverIndex >= lbl.covers.length) lbl.coverIndex = 0;
+        renderSheets();
+      };
+      artClip.appendChild(mainImg);
+    } else {
+      // Typographic fallback badge
+      const badge = document.createElement('div');
+      badge.className = 'typo-badge';
+      badge.innerHTML = `<div class="typo-badge-icon">🎧</div><div class="typo-badge-title"></div>`;
+      badge.querySelector('.typo-badge-title').textContent = lbl.title;
+      artClip.appendChild(badge);
+    }
+
+    // Clicking the circle cycles covers
+    artClip.addEventListener('click', () => cycleCover(lbl.id, 1));
+    cell.appendChild(artClip);
+
+    // Loading spinner while fetching
+    if (lbl.loading) {
+      const spinner = document.createElement('div');
+      spinner.className = 'label-spinner';
+      artClip.appendChild(spinner);
+    }
+
+    // 2. Title Safe Zone (Exact Cut Diameter)
+    const safeZone = document.createElement('div');
+    safeZone.className = 'title-safe-zone';
+    if (state.overlayStyle === 'top-bottom') {
+      const topTag = document.createElement('div');
+      topTag.className = 'title-top-tag';
+      topTag.textContent = 'AUDIOBOOK';
+      safeZone.appendChild(topTag);
+    }
+    const titleBar = document.createElement('div');
+    titleBar.className = 'title-bar';
+    const titleText = document.createElement('span');
+    titleText.className = 'title-text';
+    titleText.textContent = lbl.title;
+    titleBar.appendChild(titleText);
+    safeZone.appendChild(titleBar);
+    cell.appendChild(safeZone);
+
+    // 3. Exact Cut Line
+    const cutLine = document.createElement('div');
+    cutLine.className = 'cut-line';
+    cell.appendChild(cutLine);
+
+    // 4. Hover Interactive Controls (Hidden in print)
+    const hc = document.createElement('div');
+    hc.className = 'hover-controls';
+
+    const coverCounter = lbl.covers.length > 0 ? `${lbl.coverIndex + 1}/${lbl.covers.length}` : 'No Art';
+    const fitShort = effectiveFit === 'cover' ? 'Fill' : 'Fit';
+
+    hc.innerHTML = `
+      <div class="hc-row">
+        <button type="button" class="hc-btn" data-action="dup" title="Duplicate label">+</button>
+        <span class="hc-badge">${coverCounter}</span>
+        <button type="button" class="hc-btn danger" data-action="del" title="Delete label">×</button>
+      </div>
+      <div class="hc-center">
+        <button type="button" class="hc-btn" data-action="prev" title="Previous cover">‹</button>
+        <button type="button" class="hc-btn" data-action="next" title="Next cover">›</button>
+      </div>
+      <div class="hc-row">
+        <button type="button" class="hc-btn hc-btn-wide" data-action="title" title="Edit title">Aa</button>
+        <button type="button" class="hc-btn hc-btn-wide" data-action="fit" title="Toggle Cover/Contain fit">${fitShort}</button>
+        <button type="button" class="hc-btn hc-btn-wide" data-action="upload" title="Upload or paste image">Img</button>
+      </div>
+    `;
+
+    hc.addEventListener('click', (e) => {
+      const btn = e.target.closest('button');
+      if (!btn) return;
+      e.stopPropagation();
+      const action = btn.dataset.action;
+      if (action === 'prev') cycleCover(lbl.id, -1);
+      else if (action === 'next') cycleCover(lbl.id, 1);
+      else if (action === 'dup') duplicateLabel(lbl.id);
+      else if (action === 'del') deleteLabel(lbl.id);
+      else if (action === 'fit') toggleLabelFit(lbl.id);
+      else if (action === 'title') openModal(lbl.id, 'title');
+      else if (action === 'upload') openModal(lbl.id, 'image');
+    });
+
+    cell.appendChild(hc);
+    return cell;
+  }
+
+  function renderSheets() {
+    syncCssVariables();
+    const pages = paginateLabels();
+    el.sheetsContainer.innerHTML = '';
+
+    pages.forEach((pageLabels, pageIdx) => {
+      const sheet = document.createElement('section');
+      sheet.className = 'sheet';
+
+      // Optional 50mm calibration ruler on Page 1
+      if (pageIdx === 0 && state.showCalibration) {
+        const ruler = document.createElement('div');
+        ruler.className = 'calibration-ruler';
+        ruler.innerHTML = `<div class="ruler-bar"></div><span>Verify with ruler: bar must measure exactly 50 mm</span>`;
+        sheet.appendChild(ruler);
+      }
+
+      const grid = document.createElement('div');
+      grid.className = 'label-grid';
+
+      pageLabels.forEach(lbl => {
+        grid.appendChild(createLabelElement(lbl));
+      });
+
+      sheet.appendChild(grid);
+      el.sheetsContainer.appendChild(sheet);
+    });
+
+    // Update summary bar
+    const count = state.labels.length;
+    const pCount = pages.length;
+    el.statsSummary.textContent = `${count} label${count === 1 ? '' : 's'} • ${pCount} page${pCount === 1 ? '' : 's'} (${state.perPage}/page, ${state.paper}) • ${state.diameter} mm`;
+  }
+
+  // =========================================================================
+  // 7. PER-LABEL ACTIONS & MODAL
+  // =========================================================================
+  function findLabel(id) {
+    return state.labels.find(l => l.id === id);
+  }
+
+  function cycleCover(id, delta) {
+    const lbl = findLabel(id);
+    if (!lbl || lbl.covers.length === 0) return;
+    lbl.coverIndex = (lbl.coverIndex + delta + lbl.covers.length) % lbl.covers.length;
+    renderSheets();
+  }
+
+  function duplicateLabel(id) {
+    const idx = state.labels.findIndex(l => l.id === id);
+    if (idx === -1) return;
+    const orig = state.labels[idx];
+    const copy = {
+      ...orig,
+      id: generateId(),
+      covers: [...orig.covers]
+    };
+    state.labels.splice(idx + 1, 0, copy);
+    renderSheets();
+  }
+
+  function deleteLabel(id) {
+    state.labels = state.labels.filter(l => l.id !== id);
+    renderSheets();
+  }
+
+  function toggleLabelFit(id) {
+    const lbl = findLabel(id);
+    if (!lbl) return;
+    const current = lbl.fit || state.globalFit;
+    lbl.fit = current === 'cover' ? 'contain' : 'cover';
+    renderSheets();
+  }
+
+  function openModal(id, mode) {
+    const lbl = findLabel(id);
+    if (!lbl) return;
+    activeModalLabelId = id;
+    activeModalMode = mode;
+
+    if (mode === 'title') {
+      el.modalTitle.textContent = 'Edit Printed Title';
+      el.modalTitleSection.style.display = 'block';
+      el.modalImageSection.style.display = 'none';
+      el.modalInputTitle.value = lbl.title;
+      setTimeout(() => el.modalInputTitle.focus(), 50);
+    } else {
+      el.modalTitle.textContent = `Custom Cover: ${lbl.title}`;
+      el.modalTitleSection.style.display = 'none';
+      el.modalImageSection.style.display = 'flex';
+      el.modalInputUrl.value = '';
+      el.modalInputFile.value = '';
+    }
+
+    el.editModal.classList.add('open');
+  }
+
+  function closeModal() {
+    el.editModal.classList.remove('open');
+    activeModalLabelId = null;
+  }
+
+  function saveModal() {
+    const lbl = findLabel(activeModalLabelId);
+    if (!lbl) return closeModal();
+
+    if (activeModalMode === 'title') {
+      const val = el.modalInputTitle.value.trim();
+      if (val) lbl.title = val;
+      renderSheets();
+      closeModal();
+    } else {
+      const file = el.modalInputFile.files && el.modalInputFile.files[0];
+      const url = el.modalInputUrl.value.trim();
+
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          lbl.covers.unshift(e.target.result);
+          lbl.coverIndex = 0;
+          renderSheets();
+          closeModal();
+        };
+        reader.readAsDataURL(file);
+      } else if (url) {
+        lbl.covers.unshift(url);
+        lbl.coverIndex = 0;
+        renderSheets();
+        closeModal();
+      } else {
+        closeModal();
+      }
+    }
+  }
+
+  // =========================================================================
+  // 8. EVENT LISTENERS
+  // =========================================================================
+  function setActivePill(container, activeBtn) {
+    container.querySelectorAll('.btn-pill').forEach(b => b.classList.remove('active'));
+    if (activeBtn) activeBtn.classList.add('active');
+  }
+
+  el.btnGenerate.addEventListener('click', generateLabelsFromInput);
+
+  el.btnClearList.addEventListener('click', () => {
+    el.bookListInput.value = '';
+    state.labels = [];
+    renderSheets();
+  });
+
+  el.btnPrint.addEventListener('click', () => window.print());
+
+  // Labels per page selector
+  el.selectLayout.addEventListener('change', () => {
+    state.perPage = parseInt(el.selectLayout.value, 10) || 12;
+    renderSheets();
+  });
+
+  // Diameter presets
+  el.diameterPresets.addEventListener('click', (e) => {
+    const btn = e.target.closest('.btn-pill');
+    if (!btn) return;
+    const d = parseFloat(btn.dataset.diameter);
+    state.diameter = d;
+    el.inputDiameter.value = d;
+    setActivePill(el.diameterPresets, btn);
+    renderSheets();
+  });
+
+  // Custom diameter input
+  el.inputDiameter.addEventListener('input', () => {
+    const val = parseFloat(el.inputDiameter.value);
+    if (!isNaN(val) && val >= 20 && val <= 80) {
+      state.diameter = val;
+      el.diameterPresets.querySelectorAll('.btn-pill').forEach(b => {
+        b.classList.toggle('active', parseFloat(b.dataset.diameter) === val);
+      });
+      renderSheets();
+    }
+  });
+
+  // Paper toggle
+  el.paperToggle.addEventListener('click', (e) => {
+    const btn = e.target.closest('.btn-pill');
+    if (!btn) return;
+    state.paper = btn.dataset.paper;
+    setActivePill(el.paperToggle, btn);
+    renderSheets();
+  });
+
+  // Bleed toggle
+  el.bleedToggle.addEventListener('click', (e) => {
+    const btn = e.target.closest('.btn-pill');
+    if (!btn) return;
+    state.bleed = parseFloat(btn.dataset.bleed);
+    setActivePill(el.bleedToggle, btn);
+    renderSheets();
+  });
+
+  // Cut line toggle
+  el.cutLineToggle.addEventListener('click', (e) => {
+    const btn = e.target.closest('.btn-pill');
+    if (!btn) return;
+    state.cutLine = btn.dataset.cut;
+    setActivePill(el.cutLineToggle, btn);
+    renderSheets();
+  });
+
+  // Calibration ruler checkbox
+  el.chkCalibration.addEventListener('change', () => {
+    state.showCalibration = el.chkCalibration.checked;
+    renderSheets();
+  });
+
+  // Title overlay style
+  el.selectOverlayStyle.addEventListener('change', () => {
+    state.overlayStyle = el.selectOverlayStyle.value;
+    renderSheets();
+  });
+
+  // Title position selector
+  el.selectTitlePos.addEventListener('change', () => {
+    state.titlePos = el.selectTitlePos.value;
+    renderSheets();
+  });
+
+  // Global image fit toggle
+  el.globalFitToggle.addEventListener('click', (e) => {
+    const btn = e.target.closest('.btn-pill');
+    if (!btn) return;
+    state.globalFit = btn.dataset.fit;
+    // Reset per-label overrides so global toggle applies cleanly
+    state.labels.forEach(l => { l.fit = null; });
+    setActivePill(el.globalFitToggle, btn);
+    renderSheets();
+  });
+
+  // Font size slider
+  el.rangeFontSize.addEventListener('input', () => {
+    state.fontSize = parseFloat(el.rangeFontSize.value);
+    el.fontSizeVal.textContent = `${state.fontSize.toFixed(1)} pt`;
+    renderSheets();
+  });
+
+  // Curve safe inset / lift slider
+  el.rangeCurveInset.addEventListener('input', () => {
+    state.curveInset = parseFloat(el.rangeCurveInset.value);
+    el.curveInsetVal.textContent = `${state.curveInset.toFixed(1)} mm`;
+    renderSheets();
+  });
+
+  // Modal events
+  el.btnModalCancel.addEventListener('click', closeModal);
+  el.btnModalSave.addEventListener('click', saveModal);
+  el.editModal.addEventListener('click', (e) => {
+    if (e.target === el.editModal) closeModal();
+  });
+  el.modalInputTitle.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') saveModal();
+  });
+
+  // =========================================================================
+  // 9. INITIALIZATION ON LOAD
+  // =========================================================================
+  window.addEventListener('DOMContentLoaded', () => {
+    generateLabelsFromInput();
+  });
+</script>
+</body>
+</html>
